@@ -4,6 +4,12 @@ on:
     branches: [main]
   pull_request:
 
+# Checkout needs contents: read. Uploading the perf artifact needs actions: write.
+# Dependabot pull requests otherwise run with a read-only token, and the upload
+# step would fail the perf check even when the measurement itself passed.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -12,7 +18,7 @@ jobs:
   test:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode 26
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && swift --version
       - run: swift build
@@ -24,8 +30,11 @@ jobs:
   # scripts/perf.sh. The table lands in the run summary; profiles are uploaded either way.
   perf:
     runs-on: macos-26
+    permissions:
+      contents: read
+      actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode 26
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && swift --version
       - name: Measure CPU
@@ -33,7 +42,7 @@ jobs:
         env:
           # CI's virtual Macs are slower and noisier than a real one.
           PERF_BUDGET_SCALE: "1.5"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: perf
