@@ -86,7 +86,7 @@
         <article class="card">
           <div class="card-art art-tabs" aria-hidden="true"><span></span><span class="on"></span><span></span></div>
           <h3>the exact tab</h3>
-          <p>Not just the app. barn picks the right Ghostty split, iTerm or Terminal tab, VS Code window, or tmux pane, then brings it to the front.</p>
+          <p>Not just the app. barn picks the right Ghostty split, iTerm or Terminal tab, Rex pane, VS Code window, or tmux pane, then brings it to the front.</p>
         </article>
         <article class="card">
           <div class="card-art art-tap" aria-hidden="true"><span></span></div>
@@ -106,6 +106,18 @@
       </div>
     </section>
 
+    <section class="hooks history">
+      <div>
+        <h2>picks up <em>where you left off</em>.</h2>
+        <p>Keep typing in the switcher and it also finds your past Claude Code sessions, by title, first prompt or folder. Press ↵ and barn opens a new tab in Ghostty, iTerm, Terminal or Rex and resumes it. Your shell's startup files finish first, so your PATH and aliases are all there. Sessions that are still running get a jump instead of a second copy.</p>
+      </div>
+      <pre class="code"><code><span class="c"># ⌃⌥Space, then type</span>
+flaky login
+
+<span class="c"># ↵ opens a new tab and runs</span>
+cd ~/code/api &amp;&amp; claude --resume 7f3c…</code></pre>
+    </section>
+
     <section class="deck-section">
       <div>
         <h2>a monitor that <em>comes with you</em>.</h2>
@@ -122,6 +134,27 @@
         <div class="tile t-mint"><b>CX</b><strong>garden</strong><small>ready</small></div>
         <div class="tile t-blue"><b>MV</b><strong>ledger</strong><small>thinking</small></div>
         <div class="tile"><b>GM</b><strong>docs</strong><small>idle</small></div>
+      </div>
+    </section>
+
+    <section class="features yours-section">
+      <h2>make it <em>yours</em>.</h2>
+      <div class="cards">
+        <article class="card">
+          <div class="card-art art-looks" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h3>looks</h3>
+          <p>Pick how cards show each state, or make your own: colors, glass tint, and effects like glow, shimmer, wiggle and bounce. Share a look as JSON and a friend pastes it in.</p>
+        </article>
+        <article class="card">
+          <div class="card-art art-sound" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <h3>little barn noises</h3>
+          <p>A bloop when an agent shows up, a doorbell when one needs you, a marimba when one finishes, plus trackpad taps. Confetti too, if you like. All off by default.</p>
+        </article>
+        <article class="card">
+          <div class="card-art art-sizes" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h3>your deck, your way</h3>
+          <p>Cards or a compact list, five sizes from xs to xl, any font you have, and a deck that fades until you point at it. Every shortcut can be changed.</p>
+        </article>
       </div>
     </section>
 
@@ -182,11 +215,15 @@ echo '{"state":"waiting","detail":"approve deploy"}' \
       </details>
       <details>
         <summary>Why does it ask to control my terminal?</summary>
-        <p>To bring the right tab to the front, barn uses Apple Events, the same way Raycast or Alfred do. macOS asks once per terminal app. barn only uses that permission to focus windows and tabs.</p>
+        <p>To bring the right tab to the front, barn uses Apple Events, the same way Raycast or Alfred do. macOS asks once per terminal app. barn only uses that permission to focus windows and tabs, and to open a new tab when you resume a past session.</p>
       </details>
       <details>
         <summary>Which terminals does it know?</summary>
-        <p>Ghostty, iTerm2 and Terminal.app all get exact tab or split focus, and tmux gets exact pane focus. VS Code, Cursor, Windsurf and Zed get the right window. Anything else gets activated.</p>
+        <p>Ghostty, iTerm2, Terminal.app and Rex all get exact tab, split or pane focus, and tmux gets exact pane focus. VS Code, Cursor, Windsurf and Zed get the right window. Anything else gets activated.</p>
+      </details>
+      <details>
+        <summary>Can I choose where past sessions resume?</summary>
+        <p>Yes. Settings → general → history → resume in. Pick Ghostty, iTerm2, Terminal or Rex, or leave it on automatic and barn uses whichever is open. The session starts in a full login shell, so everything in your <code>~/.zshrc</code> is loaded first.</p>
       </details>
       <details>
         <summary>My agent isn't listed.</summary>
