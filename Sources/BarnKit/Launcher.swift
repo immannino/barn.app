@@ -7,11 +7,28 @@ final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
+/// One row in the switcher: a running agent, or a past session you can resume.
+enum LauncherItem: Identifiable {
+    case agent(Agent)
+    case history(HistoryEntry)
+
+    var id: String {
+        switch self {
+        case .agent(let a): a.id
+        case .history(let h): "history-\(h.sessionID)"
+        }
+    }
+}
+
 @MainActor
 final class LauncherModel: ObservableObject {
     @Published var query = ""
     @Published var selection = 0
     @Published var focusToken = 0
+    @Published var history: [HistoryEntry] = []
+
+    /// Most past sessions shown at once, so they don't bury the running agents.
+    static let maxHistory = 8
 
     func filter(_ agents: [Agent]) -> [Agent] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -23,6 +40,20 @@ final class LauncherModel: ObservableObject {
             return terms.allSatisfy { hay.contains($0) }
         }
     }
+
+    /// Running agents, then (only once you type) matching past sessions that aren't running now.
+    func results(_ agents: [Agent]) -> [LauncherItem] {
+        var items = filter(agents).map(LauncherItem.agent)
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard Settings.shared.showHistory, !q.isEmpty else { return items }
+        let terms = q.split(separator: " ")
+        let live = Set(agents.compactMap(\.sessionID))
+        items += history
+            .filter { !live.contains($0.sessionID) && terms.allSatisfy($0.haystack.contains) }
+            .prefix(Self.maxHistory)
+            .map(LauncherItem.history)
+        return items
+    }
 }
 
 /// Spotlight-style switcher: hotkey → type to filter → ↵ jumps to that agent's terminal.
@@ -31,6 +62,8 @@ final class LauncherController: NSObject, NSWindowDelegate {
     private let store: AgentStore
     private let onSettings: () -> Void
     private let model = LauncherModel()
+    private let history = SessionHistory()
+    private let historyQueue = DispatchQueue(label: "barn.history", qos: .utility)
     private let panel: KeyPanel
     private var keyMonitor: Any?
     private var cancellables: Set<AnyCancellable> = []
@@ -69,7 +102,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         panel.contentView = host
 
         // Keep the panel height matched to the visible rows, anchored at the top edge.
-        store.$agents.combineLatest(model.$query)
+        store.$agents.combineLatest(model.$query, model.$history)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.resize() }
             .store(in: &cancellables)
@@ -81,7 +114,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     /// Scripted demo: type into the search field, then "press ↵".
     func demoType(_ query: String) { model.query = query }
     func demoOpenSelected() {
-        let results = model.filter(store.agents)
+        let results = model.results(store.agents)
         if results.indices.contains(model.selection) { open(results[model.selection]) }
     }
 
@@ -99,6 +132,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         }
         panel.makeKeyAndOrderFront(nil)
         model.focusToken += 1
+        refreshHistory()
         installKeyMonitor()
     }
 
@@ -110,10 +144,28 @@ final class LauncherController: NSObject, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) { hide() }
 
-    private func open(_ agent: Agent) {
+    private func open(_ item: LauncherItem) {
         hide()
-        store.acknowledge(agent)
-        Focus.open(agent)
+        switch item {
+        case .agent(let agent):
+            store.acknowledge(agent)
+            Focus.open(agent)
+        case .history(let entry):
+            Resume.open(entry)
+        }
+    }
+
+    /// Rescan past sessions each time the switcher opens; unchanged transcripts come from cache.
+    private func refreshHistory() {
+        guard Settings.shared.showHistory else {
+            model.history = []
+            return
+        }
+        let index = history
+        historyQueue.async { [weak self] in
+            let entries = index.scan()
+            DispatchQueue.main.async { self?.model.history = entries }
+        }
     }
 
     private func openSettings() {
@@ -122,7 +174,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
     }
 
     private func height() -> CGFloat {
-        let rows = max(1, min(Self.maxRows, model.filter(store.agents).count))
+        let rows = max(1, min(Self.maxRows, model.results(store.agents).count))
         let bar = Settings.shared.activeLook.skin?.titleBar == nil ? 0 : Self.titleHeight
         return Self.margin * 2 + Self.searchHeight + Self.gap + bar + CGFloat(rows) * Self.rowHeight + Self.listPadding * 2
     }
@@ -141,7 +193,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.panel.isKeyWindow else { return event }
-            let results = self.model.filter(self.store.agents)
+            let results = self.model.results(self.store.agents)
             let ctrl = event.modifierFlags.contains(.control)
             switch Int(event.keyCode) {
             case 53: // esc
@@ -185,7 +237,7 @@ final class LauncherController: NSObject, NSWindowDelegate {
 struct LauncherView: View {
     @ObservedObject var store: AgentStore
     @ObservedObject var model: LauncherModel
-    var onOpen: (Agent) -> Void
+    var onOpen: (LauncherItem) -> Void
     var onSettings: () -> Void
     @ObservedObject private var settings = Settings.shared
     @FocusState private var searchFocused: Bool
@@ -194,7 +246,7 @@ struct LauncherView: View {
     private var skin: Skin? { settings.activeLook.skin }
 
     var body: some View {
-        let results = model.filter(store.agents)
+        let results = model.results(store.agents)
         GlassGroup(spacing: LauncherController.gap) {
             VStack(spacing: LauncherController.gap) {
                 if let skin {
@@ -226,6 +278,8 @@ struct LauncherView: View {
         .onChange(of: model.focusToken, initial: true) { searchFocused = true }
     }
 
+    private var placeholder: String { settings.showHistory ? "search agents & history" : "search agents" }
+
     private var searchBar: some View {
         HStack(spacing: 12) {
             if let skin {
@@ -237,7 +291,7 @@ struct LauncherView: View {
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            TextField(skin?.cased("search agents") ?? "search agents", text: $model.query)
+            TextField(skin?.cased(placeholder) ?? placeholder, text: $model.query)
                 .textFieldStyle(.plain)
                 .font(skin?.font(21) ?? .system(size: 21, weight: .regular))
                 .focused($searchFocused)
@@ -278,7 +332,7 @@ struct LauncherView: View {
     }
 
     @ViewBuilder
-    private func resultList(_ results: [Agent]) -> some View {
+    private func resultList(_ results: [LauncherItem]) -> some View {
         if results.isEmpty {
             VStack(spacing: 4) {
                 Text(cased(store.agents.isEmpty ? "no agents running" : "no matches"))
@@ -294,8 +348,8 @@ struct LauncherView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach(Array(results.enumerated()), id: \.element.id) { i, agent in
-                            LauncherRow(agent: agent, index: i, selected: i == model.selection)
+                        ForEach(Array(results.enumerated()), id: \.element.id) { i, item in
+                            row(item, index: i)
                                 .background {
                                     if i == model.selection, let skin {
                                         // An inverse-video bar, like a DOS menu.
@@ -310,9 +364,9 @@ struct LauncherView: View {
                                             .matchedGeometryEffect(id: "selection", in: selectionNS)
                                     }
                                 }
-                                .id(agent.id)
+                                .id(item.id)
                                 .contentShape(Rectangle())
-                                .onTapGesture { onOpen(agent) }
+                                .onTapGesture { onOpen(item) }
                                 .onHover {
                                     guard $0, model.selection != i else { return }
                                     model.selection = i
@@ -328,6 +382,14 @@ struct LauncherView: View {
                     if results.indices.contains(model.selection) { proxy.scrollTo(results[model.selection].id) }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: LauncherItem, index i: Int) -> some View {
+        switch item {
+        case .agent(let agent): LauncherRow(agent: agent, index: i, selected: i == model.selection)
+        case .history(let entry): HistoryRow(entry: entry, index: i, selected: i == model.selection)
         }
     }
 
@@ -411,5 +473,58 @@ struct LauncherRow: View {
         .frame(height: LauncherController.rowHeight)
         .stateLook(settings.activeLook.style(for: agent.state),
                    in: RoundedRectangle(cornerRadius: 14, style: .continuous), motion: false)
+    }
+}
+
+/// A past session: resumes in a new terminal tab on ↵.
+struct HistoryRow: View {
+    var entry: HistoryEntry
+    var index: Int
+    var selected = false
+    @ObservedObject private var settings = Settings.shared
+
+    var body: some View {
+        let skin = settings.activeLook.skin
+        let cased = { (s: String) in skin?.cased(s) ?? s }
+        let font = { (size: CGFloat, weight: Font.Weight) in skin?.font(size, weight) ?? .system(size: size, weight: weight) }
+        let inverse = selected && skin != nil
+        HStack(spacing: 12) {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 14)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Text(cased(entry.displayTitle))
+                        .font(font(14, .semibold))
+                        .lineLimit(1)
+                    if entry.title != nil || entry.firstPrompt != nil {
+                        Text(cased(entry.project))
+                            .font(font(12, .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Text(cased("Claude Code · \(Self.ago(entry.lastActive)) · ↵ resumes"))
+                    .font(font(12, .regular))
+                    .foregroundStyle(inverse ? Color(nsColor: skin!.backgroundColor) : .secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if index < 9 {
+                Text("⌘\(index + 1)")
+                    .font(skin?.font(11, .medium) ?? .system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 28)
+            }
+        }
+        .foregroundStyle(inverse ? Color(nsColor: skin!.backgroundColor) : skin.map { Color(nsColor: $0.textColor) } ?? .primary)
+        .padding(.horizontal, 12)
+        .frame(height: LauncherController.rowHeight)
+    }
+
+    static func ago(_ date: Date) -> String {
+        let s = Date().timeIntervalSince(date)
+        return s < 60 ? "just now" : "\(s.compact) ago"
     }
 }

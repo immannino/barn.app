@@ -132,6 +132,15 @@ private struct GeneralPane: View {
             Text("The Claude Code extension keeps a process for every conversation tab. This shows the busiest one per window and counts the rest.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            SectionTitle(text: "history")
+            Toggle("search past Claude Code sessions", isOn: $settings.showHistory)
+            Picker("resume in", selection: $settings.resumeTerminal) {
+                ForEach(ResumeTerminal.allCases) { Text($0.label).tag($0) }
+            }
+            .disabled(!settings.showHistory)
+            Text("Type in the switcher to find an old session, then press ↵ to run cd … && claude --resume in a new tab.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             SectionTitle(text: "notifications")
             Toggle("when an agent needs you", isOn: $settings.notifyWaiting)
             Toggle("when an agent finishes a turn", isOn: $settings.notifyReady)

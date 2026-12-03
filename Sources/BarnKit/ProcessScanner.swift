@@ -144,6 +144,13 @@ final class ProcessScanner {
         if let cached = hostCache[pid] { return cached }
         var result: HostApp?
         var viaTmux = false
+        // Rex runs shells under its own server, so the pane's environment is what ties an agent to it.
+        if let pane = Rex.pane(of: pid) {
+            let app = NSRunningApplication.runningApplications(withBundleIdentifier: Rex.bundleID).first
+            result = HostApp(bundleID: Rex.bundleID, name: "Rex", pid: app?.processIdentifier ?? 0, rex: pane)
+            hostCache[pid] = result
+            return result
+        }
         var cur = byPID[pid]?.ppid ?? 0
         var hops = 0
         while cur > 1, hops < 32 {

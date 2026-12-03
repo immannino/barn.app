@@ -24,6 +24,7 @@ You don't have to start your agents through barn, and there's nothing to configu
 ## What you get
 
 - **⌃⌥Space: the switcher.** Spotlight for your agents. Type to filter and press ↵ (or ⌘1–9) to jump to the exact Ghostty split, iTerm or Terminal tab, tmux pane, or editor window. The most urgent agents sort to the top.
+- **History.** Keep typing and the switcher also finds your past Claude Code sessions by title, first prompt or folder. ↵ opens a new Ghostty, iTerm or Terminal tab and runs `cd <folder> && claude --resume <id>`. Running sessions jump instead of resuming twice. Settings → general → history.
 - **The menu bar.** One dot per agent: 🔴 needs you · 🟢 ready · 🔵 working · ⚪ idle.
 - **⌃⌥D: the floating deck.** Liquid Glass tiles that stay on top and follow you across desktops, like a Stream Deck for when you're away from your desk.
 - **Notifications** when an agent needs you. Click one and you're there.
@@ -40,6 +41,8 @@ You don't have to start your agents through barn, and there's nothing to configu
 | **exact with one click** (settings → agents) | Codex, Gemini CLI, Copilot CLI, Factory Droid, Qwen Code, Auggie |
 | **detected by activity** | opencode, Amp, Cursor Agent, Aider, Goose, Crush, Kiro, Cline, Kimi, Pi, Kilo, Antigravity |
 | **anything else** | add it by process name, or have it write `~/.barn/status/<pid>.json` |
+
+**Rex** panes work too: barn finds the pane an agent runs in and jumps to its exact tab through the `rex` CLI.
 
 Anything can report exact state: point its hooks at `barn hook <name>`, or from a script:
 

@@ -82,6 +82,8 @@ struct HostApp: Equatable {
     var pid: pid_t
     /// Set when the agent runs inside tmux; the host app is then unknown.
     var viaTmux = false
+    /// Set when the agent runs in a Rex pane (the host is then the Rex app).
+    var rex: Rex.Pane?
 }
 
 struct Agent: Identifiable, Equatable {
@@ -103,6 +105,8 @@ struct Agent: Identifiable, Equatable {
     var windowGroup: pid_t?
     /// Other sessions in the same window folded into this one (Settings → one agent per window).
     var collapsed = 0
+    /// Claude Code's session id, when known. Lets the switcher tell a live session from a past one.
+    var sessionID: String?
 
     var project: String { (cwd as NSString).lastPathComponent }
     var displayTitle: String { title ?? project }
