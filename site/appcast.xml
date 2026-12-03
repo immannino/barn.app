@@ -4,14 +4,14 @@
     <title>barn</title>
     <link>https://barn.ope.cool/appcast.xml</link>
     <item>
-      <title>barn 0.8.0</title>
-      <pubDate>Thu, 03 Dec 2026 18:26:56 +0000</pubDate>
-      <sparkle:version>27</sparkle:version>
-      <sparkle:shortVersionString>0.8.0</sparkle:shortVersionString>
+      <title>barn 0.9.0</title>
+      <pubDate>Thu, 03 Dec 2026 18:40:19 +0000</pubDate>
+      <sparkle:version>29</sparkle:version>
+      <sparkle:shortVersionString>0.9.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/immannino/barn.app/releases/tag/v0.8.0</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/immannino/barn.app/releases/download/v0.8.0/barn-0.8.0.zip"
-                 type="application/octet-stream" sparkle:edSignature="OWekIQkkULC+auX1Kh7mpe1Ck8RPOAEMFTwIFoSq8GaWGkq+vURhCqgeMF4s2OVmozKucLup1vzfmqpjg/9QAw==" length="6168631" />
+      <sparkle:fullReleaseNotesLink>https://github.com/immannino/barn.app/releases/tag/v0.9.0</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/immannino/barn.app/releases/download/v0.9.0/barn-0.9.0.zip"
+                 type="application/octet-stream" sparkle:edSignature="5dqHclLvkZjAz9+uX/92ZSRvzO86RqMg6uHRcSejPgDeDcQT734L7+6JU/zjtQE9VaGQ+pSG7XYfco6emxYcAg==" length="6175985" />
     </item>
   </channel>
 </rss>
