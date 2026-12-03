@@ -125,6 +125,9 @@ final class Settings: ObservableObject {
     /// Fold a VS Code window's Claude sessions into one agent (the busiest), since the extension
     /// keeps a process alive for every conversation tab.
     @Published var onePerWindow: Bool { didSet { defaults.set(onePerWindow, forKey: "onePerWindow") } }
+    /// Search past Claude Code sessions from the switcher and resume them on ↵.
+    @Published var showHistory: Bool { didSet { defaults.set(showHistory, forKey: "showHistory") } }
+    @Published var resumeTerminal: ResumeTerminal { didSet { defaults.set(resumeTerminal.rawValue, forKey: "resumeTerminal") } }
     /// Shortcuts that failed to register because another app owns them.
     @Published var hotKeyErrors: Set<String> = []
     /// True while a shortcut field is capturing keys; global hotkeys are unregistered meanwhile.
@@ -150,7 +153,7 @@ final class Settings: ObservableObject {
         let d = UserDefaults.standard
         d.register(defaults: ["notifyWaiting": true, "notifyReady": false, "notificationSound": true,
                               "soundsOn": false, "soundComings": true, "soundWaiting": true, "soundReady": true,
-                              "soundJump": true, "soundVolume": 0.6, "haptics": false, "onePerWindow": false, "confettiOnDone": false])
+                              "soundJump": true, "soundVolume": 0.6, "haptics": false, "onePerWindow": false, "confettiOnDone": false, "showHistory": true])
         welcomed = d.bool(forKey: "welcomed")
         hiddenIconExplained = d.bool(forKey: "hiddenIconExplained")
         notifyWaiting = d.bool(forKey: "notifyWaiting")
@@ -165,6 +168,8 @@ final class Settings: ObservableObject {
         haptics = d.bool(forKey: "haptics")
         confetti = d.bool(forKey: "confettiOnDone")
         onePerWindow = d.bool(forKey: "onePerWindow")
+        showHistory = d.bool(forKey: "showHistory")
+        resumeTerminal = d.string(forKey: "resumeTerminal").flatMap(ResumeTerminal.init) ?? .auto
         looks = Self.load("looks", default: [])
         activeLookID = d.string(forKey: "activeLookID") ?? Self.presetID(Look.barn)
     }

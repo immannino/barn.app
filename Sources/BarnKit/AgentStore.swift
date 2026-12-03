@@ -170,6 +170,7 @@ final class AgentStore: ObservableObject {
 
     private func apply(_ s: ClaudeSessions.Session, to agent: inout Agent) {
         agent.precise = true
+        agent.sessionID = s.sessionID
         agent.title = s.title ?? s.name
         if !s.cwd.isEmpty { agent.cwd = s.cwd }
         agent.stateSince = s.statusUpdatedAt ?? agent.stateSince

@@ -22,6 +22,7 @@ enum Focus {
 
     private static func focus(_ agent: Agent) {
         Log.write("focus pid=\(agent.pid) host=\(agent.host?.bundleID ?? "nil") tty=\(agent.tty ?? "nil") cwd=\(agent.cwd) title=\(agent.title ?? "nil")")
+        if let pane = agent.host?.rex, Rex.focus(pane) { return }
         if agent.host?.viaTmux == true, tmux(agent) { return }
         switch agent.host?.bundleID {
         case "com.mitchellh.ghostty": if ghostty(agent) { return }
