@@ -135,10 +135,12 @@ private struct GeneralPane: View {
             SectionTitle(text: "history")
             Toggle("search past Claude Code sessions", isOn: $settings.showHistory)
             Picker("resume in", selection: $settings.resumeTerminal) {
-                ForEach(ResumeTerminal.allCases) { Text($0.label).tag($0) }
+                ForEach(ResumeTerminal.allCases.filter { $0.isInstalled || $0 == settings.resumeTerminal }) { t in
+                    Text(t == .auto ? "automatic (\(t.resolved().label) right now)" : t.label).tag(t)
+                }
             }
             .disabled(!settings.showHistory)
-            Text("Type in the switcher to find an old session, then press ↵ to run cd … && claude --resume in a new tab.")
+            Text("Type in the switcher to find an old session, then press ↵ to run cd … && claude --resume in a new tab. Your shell's startup files (~/.zshrc and friends) finish before claude starts.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             SectionTitle(text: "notifications")

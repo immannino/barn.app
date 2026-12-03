@@ -70,10 +70,13 @@ enum Rex {
         return true
     }
 
-    /// Open `claude --resume` in a new Rex tab, in the first session.
-    static func resume(_ entry: HistoryEntry) -> Bool {
+    /// Open `claude --resume` in a new Rex tab, in the first session. Started through a login,
+    /// interactive shell so the user's rc files run first, and the tab stays a shell afterwards.
+    static func resume(_ entry: HistoryEntry, shell: String) -> Bool {
         guard let rex = cli(), let session = sessions(rex: rex).first else { return false }
-        let ok = run(rex, ["run", "-s", session.id, "-c", entry.cwd, "--", "claude", "--resume", entry.sessionID]) != nil
+        let inner = "\(Resume.command(for: entry)); exec \(Resume.quote(shell)) -l"
+        let ok = run(rex, ["run", "-s", session.id, "-c", entry.cwd, "--shell=none",
+                           "--", shell, "-lic", inner]) != nil
         if ok { osa("tell application \"Rex\" to show \"\(escape(session.name))\"") }
         return ok
     }

@@ -42,4 +42,39 @@ final class HistoryTests: XCTestCase {
         XCTAssertTrue(Resume.isSafeID("bb46f1cc-08bc-4bc8"))
         XCTAssertFalse(Resume.isSafeID("x; rm -rf ~"))
     }
+
+    /// The resume runs *inside* an interactive login shell, so rc files finish before claude starts.
+    func testResumeScriptRunsAfterShellStartup() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let bin = dir.appendingPathComponent("bin"), work = dir.appendingPathComponent("it's here")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // A fake `claude` that records where it ran and whether startup files had already run.
+        let claude = bin.appendingPathComponent("claude")
+        try "#!/bin/sh\necho \"$PWD|$BARN_RC_RAN|$*\"\n".write(to: claude, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
+        try "export BARN_RC_RAN=yes\nexport PATH=\"\(bin.path):$PATH\"\n"
+            .write(to: dir.appendingPathComponent(".zshrc"), atomically: true, encoding: .utf8)
+
+        let e = HistoryEntry(sessionID: "abc-123", cwd: work.path, title: nil, firstPrompt: nil, lastActive: .now)
+        // Swap the trailing `exec zsh -l` for `exit` so the test doesn't hang in a shell.
+        let script = Resume.script(for: e, shell: "/bin/zsh").replacingOccurrences(of: "exec '\\''/bin/zsh'\\'' -l", with: "exit")
+        let file = dir.appendingPathComponent("resume.sh")
+        try script.write(to: file, atomically: true, encoding: .utf8)
+
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = [file.path]
+        p.environment = ["ZDOTDIR": dir.path, "HOME": dir.path, "PATH": "/usr/bin:/bin"]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        p.waitUntilExit()
+        let line = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        XCTAssertTrue(line.contains("\(work.resolvingSymlinksInPath().path)|yes|--resume abc-123")
+                      || line.contains("\(work.path)|yes|--resume abc-123"), line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "script should delete itself")
+    }
 }
